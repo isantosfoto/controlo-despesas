@@ -238,15 +238,23 @@ button.pill:hover{filter:brightness(.97)}
 .bloco-cabeca .seta{color:var(--ink-3);transition:transform .3s}
 .bloco.fechado .seta{transform:rotate(-90deg)}
 .bloco.fechado .bloco-corpo{display:none}
-.tabela-wrap{overflow-x:auto;padding:0 10px 12px}
+/* Sem padding horizontal no contentor: com padding, a coluna
+   sticky encostava à margem do padding e os valores dos meses
+   anteriores espreitavam numa faixa à esquerda da rubrica.
+   O respiro lateral passa para a primeira/última coluna. */
+.tabela-wrap{overflow-x:auto;padding:0 0 12px}
 table.grelha-valores{border-collapse:collapse;width:100%;min-width:980px;font-size:13px;
   font-variant-numeric:tabular-nums}
 table.grelha-valores th,table.grelha-valores td{padding:8px 9px;text-align:right;white-space:nowrap}
 table.grelha-valores th{color:var(--ink-2);font-size:11px;letter-spacing:.06em}
 table.grelha-valores th.sel{color:#fff;background:var(--ink);border-radius:999px}
+/* Coluna da rubrica fixa ao fazer scroll horizontal: fundo opaco
+   e sombra à direita para os valores passarem por baixo dela. */
 table.grelha-valores td:first-child,table.grelha-valores th:first-child{
-  text-align:left;position:sticky;left:0;background:var(--surface);z-index:2;
-  min-width:210px;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+  text-align:left;position:sticky;left:0;background:var(--surface);z-index:3;
+  min-width:210px;max-width:260px;overflow:hidden;text-overflow:ellipsis;
+  padding-left:22px;box-shadow:10px 0 14px -10px rgba(23,23,19,.28)}
+table.grelha-valores td:last-child,table.grelha-valores th:last-child{padding-right:22px}
 table.grelha-valores td.sel{background:var(--surface-soft)}
 table.grelha-valores tbody tr{border-top:1px solid var(--surface-soft)}
 table.grelha-valores td.celula{cursor:pointer;border-radius:8px}
@@ -254,6 +262,7 @@ table.grelha-valores td.celula:hover{background:var(--surface-soft);box-shadow:i
 table.grelha-valores tr.total td{font-weight:750;background:var(--surface-soft)}
 table.grelha-valores tr.balanco td{font-weight:650}
 table.grelha-valores tr.total td:first-child{background:var(--surface-soft)}
+table.grelha-valores tr.destaque td:first-child{background:#FFF3D6}
 table.grelha-valores tr.subcabeca td{font-weight:700;color:var(--ink-2);
   text-transform:uppercase;font-size:11px;letter-spacing:.07em;padding-top:16px}
 table.grelha-valores tr.destaque td{background:#FFF3D6}
@@ -397,6 +406,17 @@ table.trabalhos tbody tr:hover{background:var(--surface-soft)}
   .carteira-objetivo{margin:0 auto}
   .mini-barras{height:72px}
   table.trabalhos .esconde-mobile{display:none}
+  /* Telemóvel: rubrica fixa mais estreita e células compactas,
+     para o mês atual e o TOTAL caberem ao lado dela. */
+  table.grelha-valores{min-width:860px}
+  table.grelha-valores th,table.grelha-valores td{padding:8px 7px}
+  table.grelha-valores td:first-child,table.grelha-valores th:first-child{
+    min-width:148px;max-width:168px;padding-left:16px}
+  table.grelha-valores td:last-child,table.grelha-valores th:last-child{padding-right:16px}
+  table.grelha-valores.sem-rubrica{min-width:760px}
+  table.grelha-valores.sem-rubrica td:first-child,
+  table.grelha-valores.sem-rubrica th:first-child{
+    min-width:38px;max-width:38px;padding-left:4px}
 }
 @media(max-width:380px){
   /* Ecrãs muito estreitos (~320px): sem isto a nav e as ações do

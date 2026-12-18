@@ -43,6 +43,7 @@ function definirBlocoAberto(folha, blocoId, aberto){
   catch(err){ /* sem persistência, o estado mantém-se na sessão */ }
 }
 var destaque = null; /* {folha, bloco, linha} vindo da pesquisa */
+var vistaAnterior = null; /* para posicionar as tabelas no mês só ao mudar de vista */
 /* Guardado automático (File System Access): handle guardado em
    IndexedDB; estado: desligado|ativo|permissao|conflito|erro|nao-suportado */
 var auto = { handle:null, estado:'desligado', nome:null, ultimaGravacao:null,
@@ -1567,6 +1568,33 @@ function aplicarDadosAno(novos, origem){
   return true;
 }
 
+/* Posiciona cada tabela rubrica×mês no mês selecionado, para no
+   telemóvel não ser preciso arrastar até ao mês atual. Só quando
+   a tabela transborda; o mês fica centrado na área à direita da
+   coluna fixa da rubrica (em DEZ encosta ao fim, com o TOTAL
+   visível). Chamado ao mudar de vista e ao expandir uma secção —
+   nunca em re-renders de edição, para não roubar o scroll. */
+function posicionarTabelaNoMes(wrap){
+  if (!wrap || wrap.scrollWidth <= wrap.clientWidth + 1) return;
+  var sel = wrap.querySelector('thead th.sel');
+  if (!sel) return;
+  var primeira = wrap.querySelector('thead th:first-child');
+  var fixa = primeira ? primeira.getBoundingClientRect().width : 0;
+  var rWrap = wrap.getBoundingClientRect(), rSel = sel.getBoundingClientRect();
+  var posSel = rSel.left - rWrap.left + wrap.scrollLeft;
+  var area = wrap.clientWidth - fixa;
+  var alvo = posSel - fixa - Math.max(0, (area - rSel.width) / 2);
+  /* Nov/Dez: encosta ao fim para o TOTAL ficar inteiro ao lado. */
+  var ultimo = wrap.querySelector('thead th:last-child');
+  if (ultimo && sel.nextElementSibling === ultimo)
+    alvo = Math.max(alvo, posSel + rSel.width +
+      ultimo.getBoundingClientRect().width - wrap.clientWidth);
+  wrap.scrollLeft = Math.max(0, Math.min(alvo, wrap.scrollWidth - wrap.clientWidth));
+}
+function posicionarTabelasNoMes(raiz){
+  (raiz || document).querySelectorAll('.tabela-wrap').forEach(posicionarTabelaNoMes);
+}
+
 /* ================= Render e eventos ================= */
 function render(){
   document.body.classList.toggle('sem-dados', !estado);
@@ -1598,6 +1626,10 @@ function render(){
   else if (vista === 'paineis') app.innerHTML = vistaPaineis(c);
   else if (vista === 'definicoes') app.innerHTML = vistaDefinicoes(c);
   ligarEventosVista();
+  if (vista !== vistaAnterior){
+    vistaAnterior = vista;
+    requestAnimationFrame(function(){ posicionarTabelasNoMes(app); });
+  }
   if (destaque){
     var el = document.getElementById('linha-' + destaque.folha + '-' + destaque.bloco + '-' + destaque.linha);
     if (el) el.scrollIntoView({ block:'center', behavior:'smooth' });
@@ -1624,6 +1656,7 @@ function ligarEventosVista(){
       definirBlocoAberto(el.dataset.folha, el.dataset.bloco, aberto);
       el.closest('.bloco').classList.toggle('fechado', !aberto);
       el.setAttribute('aria-expanded', aberto);
+      if (aberto) posicionarTabelasNoMes(el.closest('.bloco')); /* abre já no mês atual */
     });
   });
   document.querySelectorAll('td.celula').forEach(function(el){

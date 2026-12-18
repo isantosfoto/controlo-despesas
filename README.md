@@ -42,3 +42,6 @@ Acabamentos visuais: faixa preta do Por receber a fechar o
 cartão, cartão refeição compacto (saldo, ticks, média de
  gasto e dias estimados), e
 gráfico Rendimentos vs despesas responsivo sem cortar meses.
+- Tabelas no telemóvel: abrem já posicionadas no mês
+  selecionado/atual; coluna da rubrica fixa à esquerda com
+  fundo opaco (valores passam por baixo).

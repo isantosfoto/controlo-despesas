@@ -1,6 +1,6 @@
 /* Offline: guarda a app na primeira abertura (quando servida por http/https).
    Aberta como ficheiro local, já funciona sem rede. */
-const CACHE = 'controlo-despesas-v18';
+const CACHE = 'controlo-despesas-v19';
 const FICHEIROS = ['index.html','styles.css','app.js','core.js','xlsx-import.js',
   'manifest.webmanifest','icons/favicon.svg',
   'icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
