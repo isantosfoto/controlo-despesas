@@ -43,7 +43,7 @@ function definirBlocoAberto(folha, blocoId, aberto){
   catch(err){ /* sem persistência, o estado mantém-se na sessão */ }
 }
 var destaque = null; /* {folha, bloco, linha} vindo da pesquisa */
-var vistaAnterior = null; /* para posicionar as tabelas no mês só ao mudar de vista */
+var chavePosicaoAnterior = null; /* vista|mês|ano: posicionar tabelas só quando muda */
 /* Guardado automático (File System Access): handle guardado em
    IndexedDB; estado: desligado|ativo|permissao|conflito|erro|nao-suportado */
 var auto = { handle:null, estado:'desligado', nome:null, ultimaGravacao:null,
@@ -1574,8 +1574,9 @@ function aplicarDadosAno(novos, origem){
    coluna fixa da rubrica (em DEZ encosta ao fim, com o TOTAL
    visível). Chamado ao mudar de vista e ao expandir uma secção —
    nunca em re-renders de edição, para não roubar o scroll. */
-function posicionarTabelaNoMes(wrap){
+function posicionarTabelaNoMes(wrap, apenasSeIntocado){
   if (!wrap || wrap.scrollWidth <= wrap.clientWidth + 1) return;
+  if (apenasSeIntocado && wrap.scrollLeft > 2) return; /* utilizador já mexeu */
   var sel = wrap.querySelector('thead th.sel');
   if (!sel) return;
   var primeira = wrap.querySelector('thead th:first-child');
@@ -1589,10 +1590,23 @@ function posicionarTabelaNoMes(wrap){
   if (ultimo && sel.nextElementSibling === ultimo)
     alvo = Math.max(alvo, posSel + rSel.width +
       ultimo.getBoundingClientRect().width - wrap.clientWidth);
-  wrap.scrollLeft = Math.max(0, Math.min(alvo, wrap.scrollWidth - wrap.clientWidth));
+  var destino = Math.max(0, Math.min(alvo, wrap.scrollWidth - wrap.clientWidth));
+  try { wrap.scrollTo({ left: destino, behavior: 'instant' }); }
+  catch (e) { wrap.scrollLeft = destino; }
 }
-function posicionarTabelasNoMes(raiz){
-  (raiz || document).querySelectorAll('.tabela-wrap').forEach(posicionarTabelaNoMes);
+function posicionarTabelasNoMes(raiz, apenasSeIntocado){
+  (raiz || document).querySelectorAll('.tabela-wrap').forEach(function(w){
+    posicionarTabelaNoMes(w, apenasSeIntocado);
+  });
+}
+/* Depois do layout assentar (fontes/animação de entrada): duplo rAF
+   e uma segunda passagem tardia só nas tabelas ainda intocadas,
+   para secções abaixo da dobra também abrirem no mês atual. */
+function agendarPosicionamento(raiz){
+  requestAnimationFrame(function(){
+    requestAnimationFrame(function(){ posicionarTabelasNoMes(raiz); });
+  });
+  setTimeout(function(){ posicionarTabelasNoMes(raiz, true); }, 400);
 }
 
 /* ================= Render e eventos ================= */
@@ -1626,9 +1640,10 @@ function render(){
   else if (vista === 'paineis') app.innerHTML = vistaPaineis(c);
   else if (vista === 'definicoes') app.innerHTML = vistaDefinicoes(c);
   ligarEventosVista();
-  if (vista !== vistaAnterior){
-    vistaAnterior = vista;
-    requestAnimationFrame(function(){ posicionarTabelasNoMes(app); });
+  var chavePosicao = vista + '|' + mesSel + '|' + estado.anoAtivo;
+  if (chavePosicao !== chavePosicaoAnterior){
+    chavePosicaoAnterior = chavePosicao;
+    agendarPosicionamento(app);
   }
   if (destaque){
     var el = document.getElementById('linha-' + destaque.folha + '-' + destaque.bloco + '-' + destaque.linha);
@@ -1656,7 +1671,7 @@ function ligarEventosVista(){
       definirBlocoAberto(el.dataset.folha, el.dataset.bloco, aberto);
       el.closest('.bloco').classList.toggle('fechado', !aberto);
       el.setAttribute('aria-expanded', aberto);
-      if (aberto) posicionarTabelasNoMes(el.closest('.bloco')); /* abre já no mês atual */
+      if (aberto) agendarPosicionamento(el.closest('.bloco')); /* abre já no mês atual */
     });
   });
   document.querySelectorAll('td.celula').forEach(function(el){
@@ -1998,7 +2013,16 @@ function iniciar(){
   render();
   restaurarAutoExport();
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0){
-    navigator.serviceWorker.register('sw.js').catch(function(){ /* offline via ficheiro continua a funcionar */ });
+    var tinhaControlador = !!navigator.serviceWorker.controller;
+    var aRecarregar = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function(){
+      /* Versão nova assumiu: recarregar uma vez para não ficar
+         a correr código antigo em cache. */
+      if (tinhaControlador && !aRecarregar){ aRecarregar = true; location.reload(); }
+    });
+    navigator.serviceWorker.register('sw.js').then(function(reg){
+      reg.update().catch(function(){});
+    }).catch(function(){ /* offline via ficheiro continua a funcionar */ });
   }
 }
 document.addEventListener('DOMContentLoaded', iniciar);
