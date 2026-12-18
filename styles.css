@@ -1,0 +1,408 @@
+/* Controlo de Despesas — design bento validado (2.º vídeo uxmurad).
+   Tokens em DESIGN.md do pacote; sem fontes externas (offline). */
+:root{
+  --bg:#F4F1EA; --surface:#FFFFFF; --surface-soft:#FAF7F0;
+  --ink:#171713; --ink-2:#6F6A61; --ink-3:#A39B8C; --line:#E7E0D2;
+  --beige:#E4D8C3; --beige-deep:#D8C7A8;
+  --orange:#FF7A45; --amber:#FFB84D; --yellow:#FFC94D;
+  --lime:#C6E265; --lime-deep:#7FA832;
+  --mint:#BFE8D2; --mint-deep:#2E7D5B; --red:#D64545; --terracota:#B94A22;
+  --gradiente:linear-gradient(115deg,#FF7A45 0%,#FFB84D 38%,#FFD66B 62%,#BFE8D2 100%);
+  --raio:28px; --raio-interno:20px; --raio-input:14px;
+  --sombra:0 1px 2px rgba(23,23,19,.04),0 16px 40px -24px rgba(23,23,19,.18);
+  --fonte:"Outfit","Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+/* O atributo hidden tem de vencer qualquer display definido nas classes
+   (ex.: .editor-fundo{display:flex} abria o painel vazio ao arranque
+   no Firefox/Zen). */
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--fonte);
+  font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- entrada em cascata ---------- */
+@keyframes surgir{
+  0%{opacity:0;transform:translateY(18px) scale(.96);filter:blur(8px)}
+  60%{filter:blur(0)}
+  100%{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}
+}
+.surge{animation:surgir .75s cubic-bezier(.22,1.35,.32,1) both;animation-delay:calc(var(--i,0)*45ms)}
+@media (prefers-reduced-motion:reduce){
+  .surge{animation:none}
+  *{transition:none!important;scroll-behavior:auto!important}
+}
+
+/* ---------- cabeçalho ---------- */
+.topo{position:sticky;top:0;z-index:40;background:rgba(244,241,234,.88);
+  backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.topo-inner{max-width:1440px;margin:0 auto;padding:12px clamp(14px,3vw,40px);
+  display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.marca{display:flex;align-items:center;gap:11px;min-width:0}
+.marca img{border-radius:11px}
+.marca strong{display:block;font-size:17px;letter-spacing:-.01em;white-space:nowrap}
+.marca span{display:block;font-size:12px;color:var(--ink-2);white-space:nowrap}
+.marca span.ultima-atualizacao{font-size:11px;opacity:.85}
+.estado-autoexport{display:block;border:0;background:none;padding:0;text-align:left;
+  font-size:11px;color:var(--ink-2);white-space:nowrap;max-width:min(52vw,520px);
+  overflow:hidden;text-overflow:ellipsis}
+.estado-autoexport.ok{color:var(--mint-deep);font-weight:650}
+.estado-autoexport.aviso{color:#B3541E;font-weight:700}
+.estado-autoexport:hover{text-decoration:underline}
+.nav{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);
+  border-radius:999px;padding:4px;margin:0 auto}
+.nav button{border:0;background:transparent;padding:9px 18px;border-radius:999px;
+  color:var(--ink-2);font-weight:600;transition:background .25s,color .25s,transform .15s}
+.nav button:hover{background:var(--surface-soft);color:var(--ink)}
+.nav button:active{transform:scale(.97)}
+.nav button.ativo{background:var(--ink);color:#fff}
+.topo-acoes{display:flex;align-items:center;gap:9px;margin-left:auto}
+.pesquisa{position:relative}
+.pesquisa input{width:190px;padding:10px 14px;border:1px solid var(--line);
+  border-radius:999px;background:var(--surface);font-size:14px}
+.pesquisa-resultados{position:absolute;right:0;top:calc(100% + 8px);width:320px;max-width:88vw;
+  background:var(--surface);border:1px solid var(--line);border-radius:20px;
+  box-shadow:var(--sombra);padding:6px;z-index:50;max-height:60vh;overflow:auto}
+.pesquisa-resultados button{display:block;width:100%;text-align:left;border:0;background:none;
+  padding:10px 12px;border-radius:14px}
+.pesquisa-resultados button:hover{background:var(--surface-soft)}
+.pesquisa-resultados small{display:block;color:var(--ink-2)}
+select#ano{padding:10px 12px;border:1px solid var(--line);border-radius:999px;
+  background:var(--surface);font-weight:600}
+.btn-icone{width:42px;height:42px;border-radius:999px;border:1px solid var(--line);
+  background:var(--surface);font-size:18px;display:grid;place-items:center;flex:none}
+.btn-icone:hover{background:var(--surface-soft)}
+.btn-icone[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+/* ---------- abertura (pedir o JSON) ---------- */
+/* Sem dados carregados, esconde navegação/pesquisa/ano/definições:
+   só marca, estado e ecrã inteiro no cabeçalho. */
+body.sem-dados .nav,body.sem-dados .pesquisa,body.sem-dados select#ano,
+body.sem-dados #btn-definicoes{display:none}
+.abertura{display:grid;place-items:center;padding:clamp(18px,6vh,64px) 0}
+.abertura-cartao{width:min(560px,100%);text-align:left;padding:clamp(24px,4vw,38px)}
+.abertura-icone{border-radius:15px;margin-bottom:14px}
+.abertura-titulo{margin:0 0 10px;font-size:clamp(24px,3.4vw,32px);
+  letter-spacing:-.02em;line-height:1.12}
+.abertura-acoes{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.abertura-acoes .btn{padding:13px 20px}
+.abertura-acoes .btn[disabled]{opacity:.55;cursor:wait}
+.abertura-erro{margin:16px 0 0;padding:12px 15px;border-radius:var(--raio-input);
+  background:#FDECEC;color:#8F2D2D;font-size:13.5px;font-weight:600}
+.abertura-legado{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
+.abertura-legado .btn{margin-top:10px}
+
+/* ---------- grelha bento ---------- */
+.app{max-width:1440px;margin:0 auto;padding:22px clamp(14px,3vw,40px) 110px}
+.grelha{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px}
+.col-3{grid-column:span 3}.col-4{grid-column:span 4}.col-5{grid-column:span 5}
+.col-6{grid-column:span 6}.col-7{grid-column:span 7}
+.col-8{grid-column:span 8}.col-12{grid-column:span 12}
+.cartao{background:var(--surface);border:1px solid var(--line);border-radius:var(--raio);
+  box-shadow:var(--sombra);padding:22px;transition:transform .25s,box-shadow .25s;min-width:0}
+.cartao:hover{transform:translateY(-2px)}
+.cartao h3{margin:0 0 4px;font-size:15px;font-weight:650}
+.eyebrow{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--ink-2)}
+.grande{font-size:clamp(30px,4vw,48px);font-weight:750;letter-spacing:-.03em;line-height:1.05}
+.medio{font-size:26px;font-weight:720;letter-spacing:-.02em}
+.suave{color:var(--ink-2)} .pequeno{font-size:13px}
+.negativo{color:var(--red)} .positivo{color:var(--lime-deep)}
+/* balanços: negativo em terracota, positivo forte em verde;
+   positivo fraco fica neutro (sem classe) */
+.bal-negativo{color:var(--terracota);font-weight:700}
+.bal-forte{color:var(--mint-deep);font-weight:700}
+.carteira{background:var(--gradiente);border:0;color:var(--ink)}
+.carteira .eyebrow{color:rgba(23,23,19,.65)}
+.menta{background:var(--mint);border:0}
+.menta .eyebrow{color:var(--mint-deep)}
+.preto{background:var(--ink);border:0;color:#fff}
+.preto .eyebrow{color:var(--lime)}
+.faixa-preta{margin:16px -22px -22px;padding:14px 22px;background:var(--ink);color:#fff;
+  border-radius:0 0 calc(var(--raio) - 1px) calc(var(--raio) - 1px);
+  display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+/* Cartão com faixa preta: coluna flexível para a faixa fechar o
+   fundo do cartão mesmo quando a grelha o estica à altura do
+   vizinho (antes sobrava branco por baixo da faixa). */
+.cartao-faixa{display:flex;flex-direction:column;overflow:hidden}
+.cartao-faixa .faixa-preta{margin-top:auto}
+.cartao-faixa>*:nth-last-child(2){margin-bottom:16px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;
+  font-size:12px;font-weight:650;background:var(--surface-soft);border:1px solid var(--line)}
+.pill.estado-Pago{background:var(--mint);color:var(--mint-deep);border:0}
+.pill.estado-Realizado{background:var(--yellow);border:0}
+.pill.estado-Faturado{background:var(--orange);color:#fff;border:0}
+.pill.estado-PorRealizar{background:var(--beige);color:var(--ink-2);border:0}
+button.pill:hover{filter:brightness(.97)}
+.linha-flex{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.mt{margin-top:14px}.mb{margin-bottom:14px}
+
+.barra-seg{display:flex;height:22px;border-radius:999px;overflow:hidden;background:var(--surface-soft)}
+.barra-seg div{min-width:2px;transition:width .7s cubic-bezier(.22,1.2,.32,1)}
+/* minmax(0,1fr): sem isto, a coluna da grelha estica ao
+   min-content (valor em nowrap) e sai do cartão em larguras
+   estreitas — era o overflow das métricas do cartão refeição. */
+.legenda{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin-top:14px;font-size:13px}
+.legenda div{display:flex;align-items:center;gap:8px;min-width:0}
+.legenda i{width:11px;height:11px;border-radius:4px;flex:none}
+.legenda b{margin-left:auto;flex:0 1 auto;min-width:0;text-align:right;
+  max-width:55%;font-variant-numeric:tabular-nums;overflow-wrap:break-word;line-height:1.3}
+.legenda-nome{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* métricas do ano (ao lado da evolução) */
+.metricas-lista{display:grid;grid-template-columns:minmax(0,1fr);margin-top:6px}
+.metrica{display:flex;align-items:center;flex-wrap:wrap;column-gap:10px;row-gap:2px;
+  min-width:0;padding:13px 0;border-top:1px solid var(--surface-soft)}
+.metrica:first-child{border-top:0;padding-top:6px}
+.metrica i{width:11px;height:11px;border-radius:4px;flex:none}
+.metrica-texto{flex:1 1 84px;min-width:0}
+.metrica-texto b{display:block;font-size:13.5px;line-height:1.25;overflow-wrap:break-word}
+.metrica-texto small{display:block;color:var(--ink-2);font-size:11.5px;line-height:1.3}
+/* Valor pode encolher/quebrar (ex.: carregado / gasto) e, se não
+   couber ao lado do rótulo, desce para a linha seguinte alinhado
+   à direita — nunca sai do cartão. */
+.metrica-valor{flex:0 1 auto;min-width:0;margin-left:auto;text-align:right;
+  max-width:55%;font-size:17px;font-weight:750;letter-spacing:-.01em;line-height:1.25;
+  overflow-wrap:break-word}
+.metrica-valor .valor-parte{white-space:nowrap}
+
+/* rendimentos vs despesas: barras agrupadas por mês */
+.fluxo{display:flex;align-items:flex-end;gap:clamp(1px,.8vw,8px);height:178px;margin-top:16px;
+  width:100%;min-width:0}
+.fluxo .mes{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;
+  justify-content:flex-end;background:none;border:0;padding:6px 1px 0;border-radius:14px}
+.fluxo .mes:hover{background:var(--surface-soft)}
+.fluxo .mes.sel{background:var(--surface-soft);box-shadow:inset 0 0 0 1px var(--line)}
+.fluxo .par{display:flex;align-items:flex-end;gap:clamp(1px,.4vw,3px);width:100%;max-width:56px;min-width:0;height:100%}
+.fluxo .barra{flex:1 1 0;min-width:0;border-radius:7px 7px 3px 3px;min-height:3px;
+  transition:height .7s cubic-bezier(.22,1.2,.32,1)}
+.fluxo .barra.rend{background:var(--lime)}
+.fluxo .barra.desp{background:var(--beige-deep)}
+.fluxo .mes.sel .barra.desp{background:var(--ink)}
+.fluxo .mes.sel .barra.rend{background:var(--lime-deep)}
+.fluxo .rotulo{font-size:clamp(8px,1.05vw,11px);font-weight:700;color:var(--ink-3);
+  letter-spacing:0;max-width:100%;overflow:hidden}
+.fluxo .mes.sel .rotulo{color:var(--ink)}
+.legenda-mini{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-2)}
+.legenda-mini span{display:inline-flex;align-items:center;gap:6px}
+.legenda-mini i{width:11px;height:11px;border-radius:4px;flex:none}
+.legenda-mini i.rend{background:var(--lime)}
+.legenda-mini i.desp{background:var(--beige-deep)}
+.legenda-mini i.ent{background:var(--mint-deep)}
+.mini-barras .mini-mes i.desp,.legenda-mini i.desp-casa{background:var(--orange)}
+.mini-barras{display:flex;align-items:flex-end;gap:4px;height:86px;margin:16px 0 8px}
+.mini-barras .mini-mes{flex:1 1 0;min-width:0;display:flex;align-items:flex-end;gap:2px;height:100%;
+  padding:4px 2px 0;border-radius:9px}
+.mini-barras .mini-mes.sel{background:rgba(255,255,255,.45);box-shadow:inset 0 0 0 1px rgba(46,125,91,.35)}
+.mini-barras i{flex:1 1 0;min-width:0;border-radius:4px 4px 2px 2px;min-height:2px;
+  transition:height .7s cubic-bezier(.22,1.2,.32,1)}
+.mini-barras i.ent{background:var(--mint-deep)}
+.mini-barras i.desp{background:var(--orange)}
+.menta .legenda-mini i.desp{background:var(--orange)}
+.icone-casa{display:grid;place-items:center;width:44px;height:44px;flex:none;
+  border-radius:15px;background:rgba(255,255,255,.55);color:var(--mint-deep)}
+.icone-casa svg{width:26px;height:26px}
+
+/* carteira com gauge do objetivo integrado */
+.carteira-flex{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.carteira-texto{flex:1;min-width:min(260px,100%)}
+.carteira-objetivo{width:min(210px,72vw);margin-left:auto;text-align:center}
+.carteira-objetivo svg{width:100%;display:block}
+.carteira-objetivo .gauge-arco{transition:stroke .6s}
+.carteira-objetivo .gauge-valor{transition:fill .6s}
+.carteira-objetivo p{margin:2px 0 0;color:rgba(23,23,19,.78)}
+
+/* cartão refeição compacto: só média de gasto e saldo estimado */
+.refeicao-metricas{margin-top:8px}
+.refeicao-metricas .metrica{padding:9px 0}
+.refeicao-metricas .metrica-valor{max-width:48%;min-width:min-content;font-size:clamp(13.5px,1.15vw,15px)}
+
+/* tick bars cartão refeição */
+.ticks{display:flex;gap:3px;align-items:flex-end;height:38px;margin:12px 0}
+.ticks i{flex:1 1 0;min-width:0;background:var(--beige);border-radius:3px;height:100%}
+.ticks i.on{background:var(--orange)}
+
+/* ---------- tabelas rubrica x mês ---------- */
+.resumo-mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.mini{background:var(--surface);border:1px solid var(--line);border-radius:var(--raio-interno);
+  padding:16px 18px;box-shadow:var(--sombra);min-width:0}
+.mini .valor{font-size:22px;font-weight:720;letter-spacing:-.02em;overflow-wrap:break-word}
+.bloco{margin-bottom:16px;padding:0;overflow:hidden}
+.bloco-cabeca{width:100%;display:flex;align-items:center;gap:12px;text-align:left;
+  background:none;border:0;padding:18px 22px}
+.bloco-cabeca h3{margin:0;font-size:15px}
+.bloco-cabeca .total{margin-left:auto;font-weight:720;font-variant-numeric:tabular-nums}
+.bloco-cabeca .seta{color:var(--ink-3);transition:transform .3s}
+.bloco.fechado .seta{transform:rotate(-90deg)}
+.bloco.fechado .bloco-corpo{display:none}
+.tabela-wrap{overflow-x:auto;padding:0 10px 12px}
+table.grelha-valores{border-collapse:collapse;width:100%;min-width:980px;font-size:13px;
+  font-variant-numeric:tabular-nums}
+table.grelha-valores th,table.grelha-valores td{padding:8px 9px;text-align:right;white-space:nowrap}
+table.grelha-valores th{color:var(--ink-2);font-size:11px;letter-spacing:.06em}
+table.grelha-valores th.sel{color:#fff;background:var(--ink);border-radius:999px}
+table.grelha-valores td:first-child,table.grelha-valores th:first-child{
+  text-align:left;position:sticky;left:0;background:var(--surface);z-index:2;
+  min-width:210px;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+table.grelha-valores td.sel{background:var(--surface-soft)}
+table.grelha-valores tbody tr{border-top:1px solid var(--surface-soft)}
+table.grelha-valores td.celula{cursor:pointer;border-radius:8px}
+table.grelha-valores td.celula:hover{background:var(--surface-soft);box-shadow:inset 0 0 0 1px var(--line)}
+table.grelha-valores tr.total td{font-weight:750;background:var(--surface-soft)}
+table.grelha-valores tr.balanco td{font-weight:650}
+table.grelha-valores tr.total td:first-child{background:var(--surface-soft)}
+table.grelha-valores tr.subcabeca td{font-weight:700;color:var(--ink-2);
+  text-transform:uppercase;font-size:11px;letter-spacing:.07em;padding-top:16px}
+table.grelha-valores tr.destaque td{background:#FFF3D6}
+.cadeado{color:var(--ink-3);font-size:11px}
+.acoes-linha{display:inline-flex;gap:2px;margin-left:8px;vertical-align:middle}
+.btn-linha{border:1px solid transparent;background:none;color:var(--ink-3);
+  width:26px;height:26px;border-radius:8px;font-size:13px;line-height:1;
+  display:inline-grid;place-items:center;padding:0}
+.btn-linha:hover{background:var(--surface-soft);border-color:var(--line);color:var(--ink)}
+.btn-linha.perigo:hover{color:var(--red)}
+.input-nome-linha{width:170px;max-width:52vw;padding:6px 9px;border:1px solid var(--orange);
+  border-radius:9px;background:var(--surface);font-size:13px}
+/* Lara e Restauração: sem coluna de rubrica — só uma coluna estreita
+   com o ✕ discreto. A descrição de cada lançamento surge em texto
+   pequeno por baixo do valor, na própria célula; a linha de
+   descrição é sempre reservada (mesmo vazia) para todas as linhas
+   terem a mesma altura. Descrições longas truncam com reticências
+   e o texto completo fica no tooltip da célula. */
+table.grelha-valores.sem-rubrica{min-width:820px;table-layout:fixed}
+table.grelha-valores.sem-rubrica col.col-acoes{width:38px}
+table.grelha-valores.sem-rubrica col.col-total{width:108px}
+table.grelha-valores.sem-rubrica th,
+table.grelha-valores.sem-rubrica td{padding:6px 8px;vertical-align:top}
+table.grelha-valores.sem-rubrica td:first-child,
+table.grelha-valores.sem-rubrica th:first-child{
+  min-width:38px;max-width:38px;width:38px;
+  padding-left:4px;padding-right:4px;text-align:center}
+table.grelha-valores.sem-rubrica .btn-linha{width:24px;height:24px;opacity:.6}
+table.grelha-valores.sem-rubrica .btn-linha:hover{opacity:1}
+table.grelha-valores.sem-rubrica .valor-celula{display:block;line-height:1.3}
+table.grelha-valores.sem-rubrica .descricao-celula{
+  display:block;height:14px;margin-top:1px;
+  font-size:10.5px;line-height:14px;font-weight:500;color:var(--ink-2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.grelha-valores.sem-rubrica .descricao-celula.rotulo-total{
+  font-size:10px;letter-spacing:.02em}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);
+  background:var(--surface);border-radius:999px;padding:10px 18px;font-weight:650;
+  transition:transform .15s,background .2s}
+.btn:hover{background:var(--surface-soft)} .btn:active{transform:scale(.98)}
+.btn.primario{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.perigo{color:var(--red)}
+.btn.pequeno-btn{padding:7px 14px;font-size:13px}
+
+/* trabalhos */
+table.trabalhos{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+table.trabalhos th,table.trabalhos td{padding:11px 10px;text-align:left;border-top:1px solid var(--surface-soft)}
+table.trabalhos th{border-top:0;color:var(--ink-2);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+table.trabalhos td.valor{text-align:right;font-weight:700}
+table.trabalhos tr{cursor:pointer}
+table.trabalhos tbody tr:hover{background:var(--surface-soft)}
+
+/* barras de categoria (painéis) */
+.cat-linha{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) auto;gap:12px;
+  align-items:center;padding:7px 0;font-size:13px}
+.cat-linha>span{min-width:0;overflow-wrap:break-word}
+.cat-barra{height:14px;background:var(--surface-soft);border-radius:999px;overflow:hidden}
+.cat-barra i{display:block;height:100%;border-radius:999px;transition:width .7s cubic-bezier(.22,1.2,.32,1)}
+
+/* ---------- editor ---------- */
+.editor-fundo{position:fixed;inset:0;background:rgba(23,23,19,.42);z-index:80;
+  display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(3px)}
+.editor{background:var(--surface);width:min(520px,100%);max-height:92dvh;overflow:auto;
+  border-radius:28px 28px 0 0;padding:24px;animation:subir .45s cubic-bezier(.22,1.3,.32,1)}
+@keyframes subir{from{transform:translateY(46px);opacity:.4}to{transform:none;opacity:1}}
+@media(min-width:760px){
+  .editor-fundo{align-items:center;justify-content:flex-end}
+  .editor{height:100dvh;max-height:none;border-radius:28px 0 0 28px;width:min(440px,100%)}
+}
+.editor header{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.editor h2{margin:0;font-size:21px;letter-spacing:-.02em}
+.campo{margin:16px 0}
+.campo label{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--ink-2);margin-bottom:7px}
+.campo input,.campo select,.campo textarea{width:100%;padding:13px 15px;
+  border:1px solid var(--line);border-radius:var(--raio-input);background:var(--surface-soft)}
+.campo input.grande-input{font-size:26px;font-weight:720;text-align:right;
+  font-variant-numeric:tabular-nums;background:var(--surface)}
+.resultado-vivo{text-align:right;font-size:15px;color:var(--ink-2);margin-top:7px;
+  font-variant-numeric:tabular-nums}
+.resultado-vivo b{color:var(--ink);font-size:18px}
+/* parcelas do editor de célula */
+.parcelas{display:grid;gap:8px;margin-bottom:10px}
+.parcelas-vazio{margin:0;padding:10px 2px}
+.parcela{display:flex;align-items:center;gap:9px}
+.parcela-n{display:grid;place-items:center;width:26px;height:26px;flex:none;
+  border-radius:999px;background:var(--beige);color:var(--ink-2);
+  font-size:12px;font-weight:750;font-variant-numeric:tabular-nums}
+.campo .parcela input{flex:1;text-align:right;font-weight:700;
+  font-variant-numeric:tabular-nums;background:var(--surface);padding:11px 14px}
+.parcela .btn-linha{width:34px;height:34px;flex:none;font-size:15px}
+.parcela-adicionar{display:flex;gap:9px}
+.campo .parcela-adicionar input{flex:1;text-align:right;font-weight:700;
+  font-variant-numeric:tabular-nums;border-style:dashed;background:var(--surface)}
+.parcela-adicionar .btn{flex:none}
+.editor-acoes{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.editor-acoes .btn.primario{flex:1;justify-content:center;padding:14px}
+/* Raio contido (não 999px): com texto longo em ecrã estreito, a
+   pílula virava um oval/círculo gigante sobre o conteúdo. */
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:90;
+  background:var(--ink);color:#fff;padding:12px 20px;border-radius:26px;
+  box-shadow:var(--sombra);width:max-content;max-width:92vw;text-align:center}
+.vazio{text-align:center;color:var(--ink-2);padding:34px 16px}
+.vazio img{width:120px;opacity:.9;margin-bottom:10px}
+
+/* ---------- responsivo ---------- */
+@media(max-width:1099px){
+  .col-3,.col-4{grid-column:span 6}.col-5,.col-6,.col-7,.col-8{grid-column:span 12}
+  .resumo-mini{grid-template-columns:repeat(2,1fr)}
+}
+@media(min-width:760px) and (max-width:1099px){
+  /* Início em tablet, sem buracos: 8+4 (carteira/por receber) /
+     6+6 (conjunta/rendimentos vs despesas) / 6+6 (cartão
+     refeição/orçamento) / 7+5 (evolução/métricas). */
+  .grelha-inicio .ini-carteira{grid-column:span 8}
+  .grelha-inicio .ini-receber{grid-column:span 4}
+  .grelha-inicio .ini-conjunta,.grelha-inicio .ini-fluxo,
+  .grelha-inicio .ini-refeicao,.grelha-inicio .ini-orcamento{grid-column:span 6}
+  .grelha-inicio .ini-evolucao{grid-column:span 7}
+  .grelha-inicio .ini-metricas{grid-column:span 5}
+}
+@media(max-width:759px){
+  /* Sem backdrop-filter no telemóvel: ele cria um containing block
+     que prendia a .nav fixa dentro do cabeçalho (sticky), tapando
+     pesquisa/ano/⚙ em vez de a fixar no fundo do ecrã. */
+  .topo{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}
+  .topo-acoes{flex-wrap:wrap;justify-content:flex-end}
+  .app{padding-bottom:128px}
+  .col-3,.col-4,.col-5,.col-6,.col-7,.col-8{grid-column:span 12}
+  .grelha{gap:14px}
+  .nav{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));
+    z-index:60;justify-content:space-between;box-shadow:var(--sombra);margin:0}
+  .nav button{padding:11px 10px;flex:1;font-size:13px}
+  .pesquisa input{width:132px;font-size:16px}
+  .campo input,.campo select{font-size:16px}
+  .campo input.grande-input{font-size:26px}
+  .marca span{display:none}
+  .marca span.ultima-atualizacao{display:block;white-space:normal}
+  .estado-autoexport{white-space:normal;max-width:62vw}
+  .fluxo{height:160px}
+  .carteira-objetivo{margin:0 auto}
+  .mini-barras{height:72px}
+  table.trabalhos .esconde-mobile{display:none}
+}
+@media(max-width:380px){
+  /* Ecrãs muito estreitos (~320px): sem isto a nav e as ações do
+     topo transbordavam a página. */
+  .nav button{padding:10px 4px;font-size:12px}
+  .pesquisa input{width:112px}
+}
+table.grelha-valores tr.subcabeca td:last-child{text-align:right}
+.btn-subseccao{text-transform:none;letter-spacing:0;padding:4px 12px;font-size:12px}
