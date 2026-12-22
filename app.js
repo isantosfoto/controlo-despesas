@@ -82,6 +82,57 @@ function mostrarUltimaAtualizacao(){
   var el = document.getElementById('ultima-atualizacao');
   if (el) el.textContent = textoUltimaAtualizacao();
 }
+/* Estado da última cópia de segurança: só metadados (data + nome do
+   ficheiro) em localStorage, nunca dados financeiros. Atualiza em
+   cada exportação JSON datada e em cada gravação automática. */
+var CHAVE_BACKUP = 'controlo-despesas-ultimo-backup-v1';
+function registarBackup(nome){
+  try { localStorage.setItem(CHAVE_BACKUP,
+    JSON.stringify({ em:Date.now(), nome:nome || null })); } catch(err){}
+  mostrarEstadoBackup();
+}
+function infoBackup(){
+  try { return JSON.parse(localStorage.getItem(CHAVE_BACKUP) || 'null'); }
+  catch(err){ return null; }
+}
+function textoEstadoBackup(){
+  var b = infoBackup();
+  if (!b || !b.em) return 'Última cópia de segurança: ainda nenhuma neste aparelho — exporta em ⚙';
+  return 'Última cópia de segurança: ' + formatarDataHora(b.em) +
+    (b.nome ? ' · ' + b.nome : '');
+}
+function mostrarEstadoBackup(){
+  var el = document.getElementById('estado-backup');
+  if (el) el.textContent = textoEstadoBackup();
+  var det = document.getElementById('backup-detalhe');
+  if (det) det.textContent = textoEstadoBackup();
+}
+function nomeExportDatado(prefixo){
+  var d = new Date();
+  function dois(n){ return (n < 10 ? '0' : '') + n; }
+  return prefixo + '-' + d.getFullYear() + dois(d.getMonth() + 1) + dois(d.getDate()) +
+    '-' + dois(d.getHours()) + dois(d.getMinutes()) + '.json';
+}
+/* Aviso de importação antiga: true = pode avançar. Compara o
+   timestamp dos dados a importar com o dos dados atuais; se for
+   mais antigo (ou sem data e já houver dados), pede confirmação
+   explícita. Cancelar não altera nada. */
+function confirmarImportacao(tsImportado, origem){
+  var tsAtual = timestampLocal();
+  if (!estado || !tsAtual) return true;
+  if (tsImportado && tsImportado >= tsAtual - 1000) return true;
+  var msg = tsImportado
+    ? '⚠️ Estes dados são MAIS ANTIGOS do que os que estão na app.\n\n' +
+      'Ficheiro (' + origem + '): ' + formatarDataHora(tsImportado) + '\n' +
+      'Dados atuais na app: ' + formatarDataHora(tsAtual) + '\n\n' +
+      'Importar substitui os dados atuais e podes perder alterações recentes.\n' +
+      'OK = importar mesmo assim. Cancelar = manter os dados atuais (nada muda).'
+    : '⚠️ Este ficheiro não tem data de atualização, por isso não dá para ' +
+      'confirmar se é mais recente do que os dados atuais (' +
+      formatarDataHora(tsAtual) + ').\n\n' +
+      'OK = importar mesmo assim. Cancelar = manter os dados atuais (nada muda).';
+  return confirm(msg);
+}
 function guardar(marcarAtualizacao){
   /* O JSON é a fonte: nada de gravar o estado no browser.
      Edições ficam em memória e escrevem-se no JSON pelo guardado
@@ -335,6 +386,7 @@ function mostrarEstadoAuto(){
   var detalhe = document.getElementById('autoexport-detalhe');
   if (detalhe) detalhe.textContent = texto + (auto.estado === 'ativo' && auto.ultimaGravacao
     ? ' (' + formatarDataHora(auto.ultimaGravacao) + ')' : '');
+  mostrarEstadoBackup();
 }
 function agendarAutoExport(){
   if (!auto.handle || auto.estado !== 'ativo') return;
@@ -378,6 +430,7 @@ async function escreverAuto(forcar){
     await writable.close();
     auto.ultimoConteudo = conteudo;
     auto.ultimaGravacao = Date.now();
+    registarBackup(auto.nome);
     alteracoesPorGuardar = false;
     auto.estado = 'ativo'; auto.avisoErro = false;
     mostrarEstadoAuto();
@@ -1221,6 +1274,7 @@ function vistaDefinicoes(c){
     'escreve no JSON (ex.: na pasta do Google Drive, para os outros PCs o apanharem). ' +
     'Importar o Excel substitui os dados do ano desse ficheiro (com confirmação).</p>' +
     '<p class="pequeno" id="autoexport-detalhe" style="font-weight:650"></p>' +
+    '<p class="pequeno" id="backup-detalhe" style="font-weight:650"></p>' +
     (autoSuportado()
       ? '<div class="editor-acoes" style="flex-direction:column;align-items:stretch">' +
         (auto.estado === 'conflito'
@@ -1559,6 +1613,10 @@ function exportarCSV(){
 function aplicarDadosAno(novos, origem){
   var ano = novos.definicoes && novos.definicoes.ano;
   if (!ano || !novos.pessoal || !novos.casa) throw new Error('Ficheiro sem a estrutura esperada.');
+  var tsNovos = timestampDeAnos((function(){ var o = {}; o[ano] = novos; return o; })());
+  if (estado.anos[ano] && !confirmarImportacao(tsNovos, origem)){
+    toast('Importação cancelada — dados atuais mantidos.'); return false;
+  }
   if (estado.anos[ano] && !confirm('Já existem dados de ' + ano + ' neste dispositivo. Substituir pelos de ' + origem + '?'))
     return false;
   estado.anos[ano] = novos; estado.anoAtivo = ano;
@@ -1808,15 +1866,19 @@ function ligarDefinicoes(){
     document.getElementById('ficheiro-json').click();
   });
   document.getElementById('btn-exportar-ano').addEventListener('click', function(){
-    descarregar('orcamento-' + estado.anoAtivo + '.json', JSON.stringify(dados(), null, 2));
-    toast('JSON do ano exportado. Guarda-o na pasta do Drive para sincronizar à mão.');
+    var nome = nomeExportDatado('orcamento-' + estado.anoAtivo);
+    descarregar(nome, JSON.stringify(dados(), null, 2));
+    registarBackup(nome);
+    toast('JSON do ano exportado (' + nome + '). Guarda-o na pasta do Drive.');
   });
   document.getElementById('btn-exportar-backup').addEventListener('click', function(){
-    descarregar('controlo-despesas.json', JSON.stringify(estado, null, 2));
+    var nome = nomeExportDatado('controlo-despesas-backup');
+    descarregar(nome, JSON.stringify(estado, null, 2));
+    registarBackup(nome);
     alteracoesPorGuardar = false;
-    ficheiroFonte = 'controlo-despesas.json';
     mostrarEstadoAuto();
-    toast('JSON exportado. Guarda-o na pasta do Drive, substituindo o anterior — é ele que a app pede ao abrir.');
+    toast('Cópia de segurança exportada (' + nome + '). Guarda-a na pasta do Drive — ' +
+          'a data no nome diz-te sempre qual é a mais recente.');
   });
   document.getElementById('btn-exportar-csv').addEventListener('click', exportarCSV);
   document.getElementById('btn-novo-ano').addEventListener('click', function(){
@@ -1965,6 +2027,9 @@ function iniciar(){
         return;
       }
       if (json.anos && json.anoAtivo){
+        if (!confirmarImportacao(timestampPayload(json, ficheiro.lastModified), ficheiro.name)){
+          toast('Importação cancelada — dados atuais mantidos.'); return;
+        }
         if (!confirm('Importar backup completo? Substitui todos os anos carregados.')) return;
         var novoEstado = normalizarPayload(json);
         Object.keys(novoEstado.anos).forEach(function(a){
