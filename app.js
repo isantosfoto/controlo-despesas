@@ -915,18 +915,29 @@ function nomeLinha(linha){
   if (linha.tipo === 'valor_por_celula') return '';
   return linha.rotulo_original || '(linha livre)';
 }
-/* Linhas que o Ivan pode renomear/eliminar: livres e lançamentos
-   (inclui as em branco vindas do Excel). Rubricas, títulos, totais
-   e calculadas ficam bloqueados. */
+/* Linhas que o Ivan pode renomear/eliminar: livres, lançamentos e
+   rubricas existentes (ex.: Compras e Outros), incluindo as vindas
+   do Excel. Títulos, totais e calculadas ficam bloqueados, tal como
+   as linhas estruturais que o motor de cálculo procura pelo nome
+   (contribuições, total/minha parte da Lara, cartão, acertos). */
+var LINHAS_PROTEGIDAS = ['Total pago (100%)', 'Minha parte', 'Saldo inicial',
+  'Carregamento', 'Gasto em casa', 'Saldo final', 'Gasto em refeições',
+  'Saldo da conta', 'Rendimentos', 'Despesas', 'Balanço do mês',
+  'Entradas', 'Ordenado Filipa', 'A reter (contribuição)',
+  'Filipa → Casa', 'Casa → Filipa', 'Ajuste', 'A transferir para a Filipa',
+  'Filipa · contribuição'];
 function linhaGerivel(bloco, linha){
   if (bloco.id === 'resumo' || bloco.id === 'total_despesas' ||
       bloco.id === 'cartao_refeicao' || bloco.id === 'acertos_filipa') return false;
-  return linha.tipo === 'livre' || linha.tipo === 'valor_por_celula';
+  if (linha.nome && LINHAS_PROTEGIDAS.indexOf(linha.nome) >= 0) return false;
+  if (bloco.id === 'entradas' && linha.nome && /contribui/i.test(linha.nome)) return false;
+  return linha.tipo === 'livre' || linha.tipo === 'valor_por_celula' ||
+    linha.tipo === 'rubrica';
 }
-/* Só as linhas livres se renomeiam (é aí que se escreve o tipo de
-   despesa, ex.: Manutenção e outros). Lançamentos só se eliminam. */
+/* Linhas livres e rubricas renomeiam-se. Lançamentos só se eliminam. */
 function linhaRenomeavel(bloco, linha){
-  return linhaGerivel(bloco, linha) && linha.tipo === 'livre';
+  return linhaGerivel(bloco, linha) &&
+    (linha.tipo === 'livre' || linha.tipo === 'rubrica');
 }
 /* Despesas Lara (e Restauração, mesma lógica): sem rubrica por linha
    nem coluna esquerda larga (só o ✕ discreto), mas cada
@@ -966,7 +977,7 @@ function vistaFolha(folha, c){
         '</p><div class="valor num' + (par[1] < 0 ? ' negativo' : '') + '">' + eur(par[1]) + '</div></div>';
     }).join('') + '</div>';
   html += '<p class="pequeno suave mb">Toca numa célula para registar o valor — aceita somas tipo <b>12,5+30</b>. ' +
-    'Nas linhas livres, <b>✎</b> renomeia; <b>✕</b> elimina linhas livres e lançamentos. ' +
+    'Nas linhas e rubricas, <b>✎</b> renomeia e <b>✕</b> elimina (totais e linhas calculadas ficam protegidos). ' +
     (ehPessoal ? 'Na Lara e na Restauração, cada lançamento pode ter uma descrição do que foi a despesa. ' : '') +
     'Mês selecionado: <b>' + core.MESES_NOME[m] + '</b> (muda no Início, no fluxo mensal).</p>';
 

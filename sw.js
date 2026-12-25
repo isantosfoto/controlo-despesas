@@ -2,7 +2,7 @@
    Aberta como ficheiro local, já funciona sem rede.
    Rede primeiro, cache como reserva: assim uma versão nova publicada
    entra logo na abertura seguinte, sem ficar presa em cache antiga. */
-const CACHE = 'controlo-despesas-v21';
+const CACHE = 'controlo-despesas-v22';
 const FICHEIROS = ['index.html','styles.css','app.js','core.js','xlsx-import.js',
   'manifest.webmanifest','icons/favicon.svg',
   'icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
