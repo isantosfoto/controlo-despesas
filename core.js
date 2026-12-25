@@ -137,7 +137,7 @@
       ['contribuicao_casa','Contribuição Casa'], ['automovel','Automóvel'],
       ['despesas_lara','Despesas Lara (minha parte)'], ['servicos','Serviços / Subscrições'],
       ['despesas_bandas','Despesas Bandas'], ['restauracao','Restauração e Alojamento'],
-      ['creditos','Créditos, Comissões & Taxas'], ['poupanca_moey','Poupança Moey'],
+      ['creditos','Créditos, Taxas e Impostos'], ['poupanca_moey','Poupança Moey'],
       ['compras_outros','Compras e Outros']
     ].map(function(par){
       return { id: par[0], titulo: par[1], meses: P[par[0]].totalBloco.meses, total: P[par[0]].totalBloco.total };

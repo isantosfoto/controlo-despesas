@@ -1099,6 +1099,8 @@ function vistaFolha(folha, c){
   return html;
 }
 function tituloBloco(bloco){
+  /* Título guardado nos dados pode estar desatualizado (Excel antigo). */
+  if (bloco.id === 'creditos') return 'Créditos, Taxas e Impostos';
   var t = bloco.titulo || bloco.id;
   return t.charAt(0) + t.slice(1).toLowerCase();
 }
